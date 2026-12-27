@@ -34,7 +34,15 @@ Build verified: `main` and `v0.1.0` compile with `arm-none-eabi-gcc` 13.2.1.
    |---|---|---|
    | `111` (unstrapped) | `000` | RX888mk2 — today's hardcoded default, behavior unchanged |
    | `110` | `001` | TAPRX-888 rev A |
-   | other | — | unknown/future revision: treat as RX888mk2, log via READINFODEBUG |
+   | other | — | unknown/future revision: **safe diagnostic mode** (below) |
+
+   **Safe diagnostic mode** (unknown ID code): no board `RadioOps` is
+   selected — every ambiguous GPIO stays an input, nothing is driven
+   (in particular not GPIO17, avoiding contention with the TAPRX-888
+   reference detector on an unrecognized board). USB still enumerates;
+   `TESTFX3`/`GETSTATS` report model `NORADIO` (0x00) and the raw strap
+   code is exposed via `READINFODEBUG`, so the board is identifiable
+   and reflashable over USB without ever mis-driving a pin.
 
    *To verify on the schematic before implementation: the straps pull to
    GND (R15's far rail is unconfirmed in the pin trace), and both boards
@@ -56,7 +64,14 @@ Build verified: `main` and `v0.1.0` compile with `arm-none-eabi-gcc` 13.2.1.
    reports the transition via `GETSTATS`; hosts decide whether to
    restart streaming. The `SETARGFX3` handler validates the requested
    reference against the Si5351's supported input/PLL range before
-   accepting it.
+   accepting it. **Transition failure:** if PLL reprogramming fails or
+   lock is not established within a bounded wait, firmware stops
+   streaming (the Level-1 watchdog would catch the dead sample clock
+   anyway, but the stop is explicit), latches a clock-fault flag +
+   failure cause in `GETSTATS`, keeps EP0 fully responsive, and
+   recovers without a device power cycle: the host retries via
+   `STARTADC`/`SETARGFX3` (source or reference change), escalating to
+   the `DIS_5351` power-cycle path if the chip has stopped answering.
 3. **`DIS_5351` (GPIO34) = Si5351 power-cycle control.** Purpose: recovery
    from the Si5351/MS5351M reserved-register lockup (SDA latched low or
    I2C address shifted; only a cold power cycle recovers — see
@@ -107,7 +122,7 @@ Different:
 | 22 | ID6 / LED blue | — |
 | 24 | n/c (LTC2208 PGA strapped) | PGA_EN |
 | 25 | `OVFL` (LTC2208 OF+, input) | — |
-| 33/36/45 | ID0/ID1/ID2 straps | — (36 in R828D detect) |
+| 33/36/45 | ID0/ID1/ID2 straps | — (36's R828D-detect use was removed in #158) |
 | 34 | `DIS_5351` | — |
 | 35 | `EXTCLKSEL_N` (manual clock sel) | VHF_EN |
 | 37 | `AUTOCLK_N` (auto/manual sel) | — |
@@ -148,9 +163,13 @@ VHF path, R828D.
    the application thread runs, so for bring-up use **separate build
    configurations** (`make BOARD=RX888R2` — the default — and
    `make BOARD=TAPRX888`), eliminating any chance of the wrong IO
-   matrix on either board. Once both are validated, a universal image
-   may follow (safe initial IO matrix + early strap read); constraint
-   either way: never drive GPIO53–56 on a board with flash fitted.
+   matrix on either board. The images get **distinct filenames** so
+   they cannot be cross-loaded by accident: `SDDC_FX3_RX888R2.img` and
+   `SDDC_FX3_TAPRX888.img` (CI workflow and `tests/fw_test.sh`
+   invocations updated to match). Once both are validated, a universal
+   image may follow (safe initial IO matrix + early strap read);
+   constraint either way: never drive GPIO53–56 on a board with flash
+   fitted.
 4. **Clock controls**: `SETARGFX3` reference-frequency arg (Decision 2);
    args/commands for clock-source mode (auto via `AUTOCLK_N` / forced via
    `EXTCLKSEL_N`). New argument indices start at **16** — index 15 is
