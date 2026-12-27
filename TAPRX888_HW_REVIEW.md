@@ -3,7 +3,9 @@ Imported hardware review for the TAPRX-888 board-support work on
 feature/taprx888.  Decisions made since this review (ID-strap scheme,
 settable reference clock, DIS_5351 recovery, work hosted in this repo
 on feature/taprx888 rather than a fork) are tracked in PLAN_TAPRX888.md,
-which supersedes §5–§7 below where they differ.
+which supersedes §4–§7 below where they differ.  In particular, §4.1's
+R828D-probe fallback is WITHDRAWN: main removed that probe (issue #158)
+because an I2C failure could block enumeration — detection is strap-only.
 -->
 
 # rx888-firmware v0.1.0 → TAPRX-888: port review & preparation
