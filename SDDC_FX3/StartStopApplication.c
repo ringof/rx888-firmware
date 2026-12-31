@@ -14,7 +14,7 @@
 #include "SDDC_GPIF.h" // GPIFII include once
 #include "Application.h"
 #include "Si5351.h"
-#include "radio.h"  /* rx888r2_AdcStandby for SHDN park (issue #131) */
+#include "radio.h"  /* glRadioOps->AdcStandby for SHDN park (issue #131) */
 #include "health.h" /* glHealthForceColdStart test hook (#137) */
 uint32_t glDMACount;
 uint16_t glLastPibArg;
@@ -219,7 +219,7 @@ void StopApplication ( void )
      * a host re-enumeration or unplug would leave the ADC powered while
      * not streaming. The explicit STOPFX3 handler also calls this and
      * the redundant GPIO write is harmless. */
-    rx888r2_AdcStandby(CyTrue);
+    glRadioOps->AdcStandby(CyTrue);
     // OK, Application is now stopped
 	glIsApplnActive  = CyFalse;
 }

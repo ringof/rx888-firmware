@@ -279,7 +279,7 @@ CyFxSlFifoApplnUSBSetupCB (
 					if(CyU3PUsbGetEP0Data(wLength, glEp0Buffer, NULL)== CY_U3P_SUCCESS)
 					{
 						uint32_t mdata; memcpy(&mdata, glEp0Buffer, 4);
-						rx888r2_GpioSet(mdata);
+						glRadioOps->GpioSet(mdata);
 						isHandled = CyTrue;
 					}
 					break;
@@ -371,8 +371,8 @@ CyFxSlFifoApplnUSBSetupCB (
 						 * same bit positions as the GPIOFX3 control word
 						 * (enum GPIOPin). Mainly for #131: lets the host
 						 * verify SHDWN is asserted after every teardown
-						 * path. See rx888r2_ReadGpioState() for details. */
-						uint32_t gpio_state = rx888r2_ReadGpioState(); /* [26..29] */
+						 * path. See RadioOps.ReadGpioState (radio.h). */
+						uint32_t gpio_state = glRadioOps->ReadGpioState(); /* [26..29] */
 						memcpy(&glEp0Buffer[off], &gpio_state, 4); off += 4;
 					}
 					/* Tripwire: if per-field writes ever drift from the
@@ -438,12 +438,17 @@ CyFxSlFifoApplnUSBSetupCB (
 					CyU3PUsbGetEP0Data(wLength, glEp0Buffer, NULL);
 					switch(wIndex) {
 						case DAT31_ATT:
-							rx888r2_SetAttenuator(wValue);
-							glVendorRqtCnt++;
+							if (glRadioOps->SetAttenuator(wValue))
+								glVendorRqtCnt++;
+							else
+								/* Board has no step attenuator; data
+								   phase already ACKed — stall status
+								   so the host sees the rejection. */
+								CyU3PUsbStall(0, CyTrue, CyFalse);
 							isHandled = CyTrue;
 							break;
 						case AD8370_VGA:
-							rx888r2_SetGain(wValue);
+							glRadioOps->SetGain(wValue);
 							glVendorRqtCnt++;
 							isHandled = CyTrue;
 							break;
@@ -486,7 +491,7 @@ CyFxSlFifoApplnUSBSetupCB (
 				}
 				/* Wake the ADC from SHDN standby (issue #131) and let it
 				 * settle before the GPIF SM begins clocking samples. */
-				rx888r2_AdcStandby(CyFalse);
+				glRadioOps->AdcStandby(CyFalse);
 				CyU3PThreadSleep(ADC_WAKEUP_SETTLE_MS);
 				/* Stop any running SM before restart.  Always use
 				 * CyTrue (force-reload) here because StartGPIF()
@@ -561,7 +566,7 @@ CyFxSlFifoApplnUSBSetupCB (
 					health_reset_recovery_count();  /* reset recovery cap */
 					/* No longer streaming — park the ADC in low-power
 					 * standby via SHDN (issue #131). */
-					rx888r2_AdcStandby(CyTrue);
+					glRadioOps->AdcStandby(CyTrue);
 					{ uint8_t _s=0xFF; CyU3PGpifGetSMState(&_s);
 					  DebugPrint(4,"\r\nSTP s=%d",_s); }
 					isHandled = CyTrue;

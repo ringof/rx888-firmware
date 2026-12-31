@@ -48,7 +48,9 @@ DRIVERSRC=\
 	Si5351.c
 
 RADIOSRC= \
-	rx888r2.c
+	rx888r2.c		\
+	ad8370.c		\
+	noradio.c
 
 ifeq ($(CYFXBUILD),arm)
 SOURCE_ASM=cyfx_startup.S
