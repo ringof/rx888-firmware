@@ -42,6 +42,9 @@ CyU3PThread glThreadHandle[APP_THREADS];		// Handles to my Application Threads
 void *glStackPtr[APP_THREADS];				// Stack allocated to each thread
 
 uint8_t glHWconfig = NORADIO;       // Hardware config type BBRF103
+/* Board ops dispatch (radio/radio.h). Starts on the safe no-op set so
+ * it is never NULL; selected alongside glHWconfig at boot. */
+const struct RadioOps *glRadioOps = &noradio_ops;
 uint16_t glFWconfig = (FIRMWARE_VER_MAJOR << 8) | FIRMWARE_VER_MINOR;    // Firmware rc1 ver 1.02
 
 CyU3PReturnStatus_t
@@ -163,6 +166,7 @@ void ApplicationThread ( uint32_t input)
      * blocks enumeration, and a later STARTADC re-establishes the sample
      * clock.  See issue #158. */
     glHWconfig = RX888r2;
+    glRadioOps = &rx888r2_ops;
 
     GpioInitClock();
 
@@ -177,7 +181,7 @@ void ApplicationThread ( uint32_t input)
     }
     DebugPrint(4, "HWconfig: %d.", glHWconfig);
 
-    rx888r2_GpioInitialize();
+    glRadioOps->GpioInitialize();
 
     // Spin up the USB Connection
 	Status = InitializeUSB(glHWconfig);
