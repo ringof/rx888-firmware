@@ -186,7 +186,8 @@ VHF path, R828D.
    source, OVFL readback, Si5351 power-cycle recovery soak); `GETSTATS`
    length compatibility (explicitly test legacy `wLength` 24/26/30 and
    extended requests — responses limited to the host-requested length);
-   keep existing RX888mk2 scenarios green.
+   keep existing RX888mk2 scenarios green. Full audit-derived change
+   list: `PLAN_TESTS_TAPRX888.md`.
 8. **Docs**: GPIO map + new commands on the Pages site (`docs/api.md`),
    compatibility note (ka9q-radio unaffected: VID/PID 0x04B4:0x00F1 and
    existing command semantics unchanged).
